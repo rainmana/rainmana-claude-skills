@@ -1,0 +1,111 @@
+name: Validate & Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate marketplace + plugin manifests
+        run: |
+          python3 - << 'EOF'
+          import json, sys, re
+          from pathlib import Path
+
+          errors = []
+
+          # marketplace.json
+          mp_path = Path(".claude-plugin/marketplace.json")
+          mp = json.loads(mp_path.read_text())
+          for key in ("name", "owner", "plugins"):
+              if key not in mp:
+                  errors.append(f"marketplace.json missing '{key}'")
+          listed = set()
+          for p in mp.get("plugins", []):
+              for key in ("name", "source"):
+                  if key not in p:
+                      errors.append(f"marketplace plugin entry missing '{key}': {p}")
+              src = Path(p.get("source", ""))
+              if not src.is_dir():
+                  errors.append(f"plugin source dir not found: {src}")
+              listed.add(p.get("name"))
+
+          # every plugins/* dir must have plugin.json and be listed
+          for pdir in sorted(Path("plugins").iterdir()):
+              if not pdir.is_dir():
+                  continue
+              pj = pdir / ".claude-plugin" / "plugin.json"
+              if not pj.exists():
+                  errors.append(f"{pdir} missing .claude-plugin/plugin.json")
+                  continue
+              meta = json.loads(pj.read_text())
+              if meta.get("name") != pdir.name:
+                  errors.append(f"{pj}: name '{meta.get('name')}' != dir '{pdir.name}'")
+              if pdir.name not in listed:
+                  errors.append(f"{pdir.name} not listed in marketplace.json")
+
+          # every SKILL.md needs frontmatter with name + description, no angle brackets
+          for sk in Path("plugins").rglob("SKILL.md"):
+              text = sk.read_text()
+              m = re.match(r"^---\n(.*?)\n---", text, re.S)
+              if not m:
+                  errors.append(f"{sk}: missing YAML frontmatter")
+                  continue
+              fm = m.group(1)
+              for field in ("name:", "description:"):
+                  if field not in fm:
+                      errors.append(f"{sk}: frontmatter missing '{field}'")
+              desc = [l for l in fm.splitlines() if l.startswith("description:")]
+              if desc and ("<" in desc[0] or ">" in desc[0]):
+                  errors.append(f"{sk}: description contains angle brackets")
+
+          if errors:
+              print("VALIDATION FAILED:")
+              for e in errors:
+                  print(" -", e)
+              sys.exit(1)
+          print("All manifests and skills valid.")
+          EOF
+
+      - name: Check for placeholder values
+        run: |
+          if grep -rn "GITHUB_USER\|OWNER_NAME\|OWNER_EMAIL\|REPO_NAME" \
+               .claude-plugin/ plugins/*/.claude-plugin/ 2>/dev/null; then
+            echo "::error::Template placeholder values detected — personalize before pushing"
+            exit 1
+          fi
+          echo "No placeholders found."
+
+  package-skills:
+    if: github.event_name == 'release'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package each skill as a .skill file (for claude.ai upload)
+        run: |
+          mkdir -p dist
+          for skill_md in plugins/*/skills/*/SKILL.md; do
+            skill_dir=$(dirname "$skill_md")
+            skill_name=$(basename "$skill_dir")
+            (cd "$(dirname "$skill_dir")" && \
+             zip -r "$GITHUB_WORKSPACE/dist/${skill_name}.skill" "$skill_name" \
+                 -x "*__pycache__*" -x "*.pyc" -x "*.DS_Store")
+            echo "packaged dist/${skill_name}.skill"
+          done
+          ls -la dist/
+
+      - name: Attach .skill files to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.skill

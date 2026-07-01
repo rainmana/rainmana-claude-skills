@@ -1,0 +1,14 @@
+{
+  "name": "music-production",
+  "version": "1.0.0",
+  "description": "Music production toolkit for Claude: melody seed composition (MIDI + WAV) for Logic Pro and Suno workflows. Skills accrue over time — install once, update forever.",
+  "author": {
+    "name": "Alec Akin",
+    "email": "alecakin@protonmail.ch",
+    "url": "https://github.com/rainmana"
+  },
+  "homepage": "https://github.com/rainmana/rainmana-claude-skills",
+  "repository": "https://github.com/rainmana/rainmana-claude-skills",
+  "license": "MIT",
+  "keywords": ["music", "midi", "suno", "logic-pro", "composition"]
+}

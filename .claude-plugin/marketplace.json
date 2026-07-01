@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "rainmana-claude-skills",
+  "version": "1.0.0",
+  "description": "Personal collection of Claude plugins: music production, security research, and workflow tooling.",
+  "owner": {
+    "name": "Alec Akin",
+    "email": "alecakin@protonmail.ch"
+  },
+  "plugins": [
+    {
+      "name": "music-production",
+      "description": "Music production toolkit: compose original melody seeds as multi-track MIDI (Logic Pro) plus dry WAV renders for Suno audio-input seeding. Modal composition craft, DAW import conventions, and AI-music-tool seeding doctrine included.",
+      "version": "1.0.0",
+      "source": "./plugins/music-production",
+      "category": "productivity",
+      "keywords": ["music", "midi", "suno", "logic-pro", "composition", "melody"]
+    }
+  ]
+}
